@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { ensureTenantBySlug } from '@/lib/tenant';
 import bcrypt from 'bcryptjs';
 
 export async function POST(request: NextRequest) {
@@ -18,9 +19,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Este email já está cadastrado' }, { status: 400 });
     }
 
+    const tenant = await ensureTenantBySlug(process.env.DEFAULT_TENANT_SLUG ?? 'default');
+
     const hashedPassword = await bcrypt.hash(password, 10);
     const user = await prisma.user.create({
-      data: { email, password: hashedPassword, name: name ?? 'Admin', role: 'admin' },
+      data: {
+        email,
+        password: hashedPassword,
+        name: name ?? 'Admin',
+        role: 'admin',
+        tenantId: tenant.id,
+      },
     });
 
     return NextResponse.json({ id: user?.id, email: user?.email, name: user?.name });

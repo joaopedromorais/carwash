@@ -5,7 +5,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "tenant:create": "tsx --require dotenv/config scripts/create-tenant.ts",
+    "whatsapp:test": "tsx --require dotenv/config scripts/test-whatsapp.ts"
   },
   "prisma": {
     "seed": "tsx --require dotenv/config scripts/safe-seed.ts"
