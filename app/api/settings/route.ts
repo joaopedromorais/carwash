@@ -20,17 +20,22 @@ export async function GET() {
 
     let logoUrl = null;
     if (settings?.logoPath) {
-      try {
-        logoUrl = await getFileUrl(settings.logoPath, settings?.logoIsPublic ?? true);
-      } catch (e: any) {
-        console.error('Error getting logo URL:', e);
+      // If logoPath starts with / it's a local path, use directly
+      if (settings.logoPath.startsWith('/')) {
+        logoUrl = settings.logoPath;
+      } else {
+        try {
+          logoUrl = await getFileUrl(settings.logoPath, settings?.logoIsPublic ?? true);
+        } catch (e: any) {
+          console.error('Error getting logo URL:', e);
+        }
       }
     }
 
     return NextResponse.json({ ...(settings ?? {}), logoUrl });
   } catch (error: any) {
     console.error('Settings GET error:', error);
-    return NextResponse.json({ error: 'Erro ao buscar configura\u00e7\u00f5es' }, { status: 500 });
+    return NextResponse.json({ error: 'Erro ao buscar configurações' }, { status: 500 });
   }
 }
 
@@ -47,6 +52,8 @@ export async function PUT(request: NextRequest) {
     if (primaryColor !== undefined) data.primaryColor = primaryColor;
     if (logoPath !== undefined) data.logoPath = logoPath;
     if (logoIsPublic !== undefined) data.logoIsPublic = logoIsPublic;
+    // Support direct logoUrl for local uploads
+    if (body?.logoUrl !== undefined) data.logoPath = body.logoUrl;
 
     const settings = await prisma.settings.update({
       where: { id: 'main' },
@@ -55,16 +62,20 @@ export async function PUT(request: NextRequest) {
 
     let logoUrl = null;
     if (settings?.logoPath) {
-      try {
-        logoUrl = await getFileUrl(settings.logoPath, settings?.logoIsPublic ?? true);
-      } catch (e: any) {
-        console.error('Error getting logo URL:', e);
+      if (settings.logoPath.startsWith('/')) {
+        logoUrl = settings.logoPath;
+      } else {
+        try {
+          logoUrl = await getFileUrl(settings.logoPath, settings?.logoIsPublic ?? true);
+        } catch (e: any) {
+          console.error('Error getting logo URL:', e);
+        }
       }
     }
 
     return NextResponse.json({ ...(settings ?? {}), logoUrl });
   } catch (error: any) {
     console.error('Settings PUT error:', error);
-    return NextResponse.json({ error: 'Erro ao atualizar configura\u00e7\u00f5es' }, { status: 500 });
+    return NextResponse.json({ error: 'Erro ao atualizar configurações' }, { status: 500 });
   }
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Droplets, Mail, Lock, LogIn } from 'lucide-react';
@@ -8,13 +8,26 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import NextImage from 'next/image';
 
 export function LoginForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [companyName, setCompanyName] = useState('AutoWash Pro');
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const router = useRouter();
+
+  useEffect(() => {
+    fetch('/api/settings')
+      .then((res) => res?.json?.())
+      .then((data) => {
+        if (data?.companyName) setCompanyName(data.companyName);
+        if (data?.logoUrl) setLogoUrl(data.logoUrl);
+      })
+      .catch(() => {});
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e?.preventDefault?.();
@@ -43,10 +56,16 @@ export function LoginForm() {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-sky-50 via-white to-teal-50 p-4">
       <Card className="w-full max-w-md" style={{ boxShadow: 'var(--shadow-lg)' }}>
         <CardHeader className="text-center pb-2">
-          <div className="mx-auto w-16 h-16 rounded-2xl bg-primary flex items-center justify-center mb-4">
-            <Droplets className="w-8 h-8 text-white" />
-          </div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">AutoWash Pro</h1>
+          {logoUrl ? (
+            <div className="mx-auto w-16 h-16 rounded-2xl overflow-hidden relative mb-4">
+              <NextImage src={logoUrl} alt="Logo" fill className="object-contain" />
+            </div>
+          ) : (
+            <div className="mx-auto w-16 h-16 rounded-2xl bg-primary flex items-center justify-center mb-4">
+              <Droplets className="w-8 h-8 text-white" />
+            </div>
+          )}
+          <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">{companyName}</h1>
           <p className="text-sm text-muted-foreground mt-1">Sistema de Gestão de Lavagem</p>
         </CardHeader>
         <CardContent>

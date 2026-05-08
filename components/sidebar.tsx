@@ -4,9 +4,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import { LayoutDashboard, Users, Wrench, CalendarDays, Settings, LogOut, Droplets, Menu, X } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import NextImage from 'next/image';
 
 const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -19,6 +20,27 @@ const navItems = [
 export function Sidebar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [companyName, setCompanyName] = useState('AutoWash');
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+
+  const loadCompanyInfo = () => {
+    fetch('/api/settings')
+      .then((res) => res?.json?.())
+      .then((data) => {
+        if (data?.companyName) setCompanyName(data.companyName);
+        if (data?.logoUrl) setLogoUrl(data.logoUrl);
+        else setLogoUrl(null);
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadCompanyInfo();
+    // Listen for settings updates from the settings page
+    const handler = () => loadCompanyInfo();
+    window.addEventListener('settings-updated', handler);
+    return () => window.removeEventListener('settings-updated', handler);
+  }, []);
 
   return (
     <>
@@ -46,11 +68,17 @@ export function Sidebar() {
       >
         <div className="p-6 border-b border-border">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center">
-              <Droplets className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <h2 className="font-display font-bold text-lg tracking-tight">AutoWash</h2>
+            {logoUrl ? (
+              <div className="w-10 h-10 rounded-xl overflow-hidden relative flex-shrink-0">
+                <NextImage src={logoUrl} alt="Logo" fill className="object-contain" />
+              </div>
+            ) : (
+              <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center flex-shrink-0">
+                <Droplets className="w-5 h-5 text-white" />
+              </div>
+            )}
+            <div className="min-w-0">
+              <h2 className="font-display font-bold text-lg tracking-tight truncate">{companyName}</h2>
               <p className="text-xs text-muted-foreground">Gestão</p>
             </div>
           </div>

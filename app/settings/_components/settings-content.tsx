@@ -66,11 +66,38 @@ export function SettingsContent() {
       const data = await res?.json?.();
       setSettings(data ?? null);
       toast.success('Configurações salvas!');
+      // Notify sidebar/login to refresh
+      window.dispatchEvent(new Event('settings-updated'));
     } catch (e: any) {
       toast.error(e?.message ?? 'Erro ao salvar configurações');
     } finally {
       setSaving(false);
     }
+  };
+
+  const uploadLocalFallback = async (file: File): Promise<boolean> => {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const uploadRes = await fetch('/api/upload/local', {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!uploadRes?.ok) throw new Error('Erro ao fazer upload local');
+
+    const uploadData = await uploadRes?.json?.();
+    if (!uploadData?.url) throw new Error('Erro ao processar upload');
+
+    // Save logo URL to settings
+    const settingsRes = await fetch('/api/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ logoUrl: uploadData.url }),
+    });
+    const settingsData = await settingsRes?.json?.();
+    setSettings(settingsData ?? null);
+    return true;
   };
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -84,49 +111,60 @@ export function SettingsContent() {
 
     setUploading(true);
     try {
-      // Get presigned URL
-      const presignRes = await fetch('/api/upload/presigned', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fileName: file?.name ?? 'logo.png',
-          contentType: file?.type ?? 'image/png',
-          isPublic: true,
-        }),
-      });
-      const presignData = await presignRes?.json?.();
-      const { uploadUrl, cloud_storage_path } = presignData ?? {};
+      let uploaded = false;
 
-      if (!uploadUrl || !cloud_storage_path) throw new Error('Erro ao obter URL de upload');
+      // Try S3 presigned upload first
+      try {
+        const presignRes = await fetch('/api/upload/presigned', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fileName: file?.name ?? 'logo.png',
+            contentType: file?.type ?? 'image/png',
+            isPublic: true,
+          }),
+        });
+        const presignData = await presignRes?.json?.();
+        const { uploadUrl, cloud_storage_path } = presignData ?? {};
 
-      // Check if content-disposition is in signed headers
-      const url = new URL(uploadUrl);
-      const signedHeaders = url?.searchParams?.get?.('X-Amz-SignedHeaders') ?? '';
-      const headers: Record<string, string> = {
-        'Content-Type': file?.type ?? 'image/png',
-      };
-      if (signedHeaders?.includes?.('content-disposition')) {
-        headers['Content-Disposition'] = 'attachment';
+        if (uploadUrl && cloud_storage_path) {
+          const url = new URL(uploadUrl);
+          const signedHeaders = url?.searchParams?.get?.('X-Amz-SignedHeaders') ?? '';
+          const headers: Record<string, string> = {
+            'Content-Type': file?.type ?? 'image/png',
+          };
+          if (signedHeaders?.includes?.('content-disposition')) {
+            headers['Content-Disposition'] = 'attachment';
+          }
+
+          const uploadRes = await fetch(uploadUrl, {
+            method: 'PUT',
+            headers,
+            body: file,
+          });
+
+          if (uploadRes?.ok) {
+            const settingsRes = await fetch('/api/settings', {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ logoPath: cloud_storage_path, logoIsPublic: true }),
+            });
+            const settingsData = await settingsRes?.json?.();
+            setSettings(settingsData ?? null);
+            uploaded = true;
+          }
+        }
+      } catch {
+        // S3 not configured, fall through to local upload
       }
 
-      // Upload to S3
-      const uploadRes = await fetch(uploadUrl, {
-        method: 'PUT',
-        headers,
-        body: file,
-      });
+      // Fallback to local upload
+      if (!uploaded) {
+        await uploadLocalFallback(file);
+      }
 
-      if (!uploadRes?.ok) throw new Error('Erro ao fazer upload');
-
-      // Save to settings
-      const settingsRes = await fetch('/api/settings', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ logoPath: cloud_storage_path, logoIsPublic: true }),
-      });
-      const settingsData = await settingsRes?.json?.();
-      setSettings(settingsData ?? null);
       toast.success('Logo atualizado!');
+      window.dispatchEvent(new Event('settings-updated'));
     } catch (e: any) {
       console.error(e);
       toast.error(e?.message ?? 'Erro ao fazer upload do logo');
